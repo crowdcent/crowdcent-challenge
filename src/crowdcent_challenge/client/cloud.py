@@ -32,6 +32,7 @@ from __future__ import annotations
 import logging
 import uuid
 from typing import Any, Dict, List, Optional
+from urllib.parse import quote
 
 from ..exceptions import CrowdCentAPIError
 
@@ -576,7 +577,8 @@ class CloudAPI:
         Returns:
             The armed schedule state, including its pinned `version`,
             `behind` (a newer save exists and the schedule does not follow
-            it), `follow_head`, `entrypoint`, `rule`, `after`, and `next_due`.
+            it), `follow_head`, `entrypoint`, `rule`, `after`, `secrets`,
+            and `next_due`.
         """
         payload: Dict[str, Any] = {
             key: value
@@ -623,3 +625,41 @@ class CloudAPI:
             params={"entrypoint": entrypoint} if entrypoint is not None else None,
         )
         return {"paused": True}
+
+    def list_cloud_project_secrets(self, project_id: str) -> List[Dict[str, Any]]:
+        """Lists active project secrets (metadata only; values are never returned).
+
+        Returns:
+            A list of secret summaries: `name`, `version`, `created_at`,
+            and `updated_at`.
+        """
+        return self._request("GET", f"/cloud/projects/{project_id}/secrets/").json()
+
+    def set_cloud_project_secret(
+        self, project_id: str, name: str, value: str
+    ) -> Dict[str, Any]:
+        """Creates or rotates a write-only project secret.
+
+        The secret is encrypted at rest and injected as an environment variable
+        named ``name`` in runs and schedules of this project. Rotating an active
+        secret automatically repins schedules that reference it.
+
+        Returns:
+            ``{"name", "version", "rotated", "repinned_schedules", "updated_at"}``.
+        """
+        return self._request(
+            "PUT",
+            f"/cloud/projects/{project_id}/secrets/{quote(name, safe='')}/",
+            json_data={"plaintext": value},
+        ).json()
+
+    def delete_cloud_project_secret(self, project_id: str, name: str) -> Dict[str, Any]:
+        """Retires a project secret and pauses schedules that reference it.
+
+        Returns:
+            ``{"name", "paused_schedules"}``.
+        """
+        return self._request(
+            "DELETE",
+            f"/cloud/projects/{project_id}/secrets/{quote(name, safe='')}/",
+        ).json()

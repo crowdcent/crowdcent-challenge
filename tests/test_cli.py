@@ -817,6 +817,48 @@ def test_cloud_archive_confirms(runner, mock_client):
     mock_client.archive_cloud_project.assert_not_called()
 
 
+def test_cloud_secrets_commands(runner, mock_client):
+    mock_client.list_cloud_project_secrets.return_value = [
+        {"name": "GCS_KEY", "version": 1}
+    ]
+    res = runner.invoke(cli, ["cloud", "secrets", "p1"])
+    assert res.exit_code == 0, res.output
+    assert "GCS_KEY" in res.output
+    mock_client.list_cloud_project_secrets.assert_called_once_with("p1")
+
+    mock_client.set_cloud_project_secret.return_value = {
+        "name": "GCS_KEY",
+        "version": 1,
+        "rotated": False,
+        "repinned_schedules": 0,
+    }
+    res = runner.invoke(
+        cli, ["cloud", "set-secret", "p1", "GCS_KEY", "--stdin"], input="s3cr3t\n"
+    )
+    assert res.exit_code == 0, res.output
+    mock_client.set_cloud_project_secret.assert_called_once_with(
+        "p1", "GCS_KEY", "s3cr3t"
+    )
+
+    empty = runner.invoke(
+        cli, ["cloud", "set-secret", "p1", "GCS_KEY", "--stdin"], input="\n"
+    )
+    assert empty.exit_code != 0
+    assert "empty" in empty.output.lower()
+
+    refused = runner.invoke(cli, ["cloud", "delete-secret", "p1", "GCS_KEY"], input="")
+    assert refused.exit_code != 0
+    mock_client.delete_cloud_project_secret.assert_not_called()
+
+    mock_client.delete_cloud_project_secret.return_value = {
+        "name": "GCS_KEY",
+        "paused_schedules": 1,
+    }
+    ok = runner.invoke(cli, ["cloud", "delete-secret", "p1", "GCS_KEY", "--yes"])
+    assert ok.exit_code == 0, ok.output
+    mock_client.delete_cloud_project_secret.assert_called_once_with("p1", "GCS_KEY")
+
+
 def test_cloud_api_errors_are_reported(runner, mock_client):
     mock_client.get_cloud_project.side_effect = NotFoundError("no such project")
     result = runner.invoke(cli, ["cloud", "project", "p1"])
