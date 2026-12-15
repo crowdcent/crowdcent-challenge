@@ -150,6 +150,7 @@ client.list_cloud_runs(p["id"]); client.stop_cloud_run(run["id"])
 client.schedule_cloud_project(p["id"], entrypoint="predict.py", trigger="on_inference_release", challenge="hyperliquid-ranking")
 client.schedule_cloud_project(p["id"], entrypoint="train.py", trigger="weekly", weekday=0, daily_at="02:00")
 client.pause_cloud_project_schedule(p["id"])
+client.list_cloud_project_secrets(p["id"]); client.set_cloud_project_secret(p["id"], "MY_KEY", val); client.delete_cloud_project_secret(p["id"], "MY_KEY")
 client.get_cloud_billing()
 ```
 
@@ -166,6 +167,7 @@ crowdcent cloud runs ID | run-status RUN_ID [--wait] | stop RUN_ID
 crowdcent cloud schedule ID --entrypoint predict.py --trigger on_inference_release --release-challenge hyperliquid-ranking
 crowdcent cloud schedule ID --entrypoint train.py --trigger weekly --weekday 0 --at 02:00
 crowdcent cloud unschedule ID [--entrypoint predict.py]
+crowdcent cloud secrets ID | set-secret ID NAME | delete-secret ID NAME [--yes]
 crowdcent cloud billing
 ```
 

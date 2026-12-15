@@ -733,3 +733,48 @@ def test_runs_can_be_listed_and_stopped(client, requests_mock):
         f"{BASE_URL}/cloud/runs/r1/", json={"id": "r1", "state": "canceled"}
     )
     assert client.stop_cloud_run("r1")["state"] == "canceled"
+
+
+def test_project_secrets_list_set_and_delete(client, requests_mock):
+    requests_mock.get(
+        f"{BASE_URL}/cloud/projects/p1/secrets/",
+        json=[
+            {
+                "name": "API_KEY",
+                "version": 1,
+                "created_at": "2026-12-15T00:00:00Z",
+                "updated_at": "2026-12-15T00:00:00Z",
+            }
+        ],
+    )
+    put = requests_mock.put(
+        f"{BASE_URL}/cloud/projects/p1/secrets/API_KEY/",
+        json={
+            "name": "API_KEY",
+            "version": 2,
+            "rotated": True,
+            "repinned_schedules": 1,
+            "updated_at": "2026-12-15T01:00:00Z",
+        },
+    )
+    requests_mock.delete(
+        f"{BASE_URL}/cloud/projects/p1/secrets/API_KEY/",
+        json={"name": "API_KEY", "paused_schedules": 1},
+    )
+
+    listed = client.list_cloud_project_secrets("p1")
+    assert listed == [
+        {
+            "name": "API_KEY",
+            "version": 1,
+            "created_at": "2026-12-15T00:00:00Z",
+            "updated_at": "2026-12-15T00:00:00Z",
+        }
+    ]
+
+    res = client.set_cloud_project_secret("p1", "API_KEY", "super-secret")
+    assert put.last_request.json() == {"plaintext": "super-secret"}
+    assert res["version"] == 2 and res["rotated"] is True
+
+    deleted = client.delete_cloud_project_secret("p1", "API_KEY")
+    assert deleted == {"name": "API_KEY", "paused_schedules": 1}

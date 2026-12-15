@@ -3,6 +3,7 @@ import functools
 import logging
 import json
 import os
+import sys
 import time
 from pathlib import Path
 
@@ -1463,6 +1464,53 @@ def cloud_unschedule(project_id, entrypoint):
             project_id, entrypoint=entrypoint
         )
     )
+
+
+@cloud.command("secrets")
+@click.argument("project_id")
+@handle_api_error
+def cloud_secrets(project_id):
+    """List active project secrets (names and versions only; values are never returned)."""
+    echo_json(get_account_client().list_cloud_project_secrets(project_id))
+
+
+@cloud.command("set-secret")
+@click.argument("project_id")
+@click.argument("name")
+@click.option(
+    "--stdin",
+    "from_stdin",
+    is_flag=True,
+    help="Read secret value from stdin (also automatic when stdin is piped).",
+)
+@handle_api_error
+def cloud_set_secret(project_id, name, from_stdin):
+    """Create or rotate a write-only project secret.
+
+    Reads the value from a hidden prompt or piped stdin so plaintext never
+    appears in shell history or process listings.
+    """
+    if from_stdin or not sys.stdin.isatty():
+        value = sys.stdin.read().rstrip("\r\n")
+    else:
+        value = click.prompt("Secret value", hide_input=True)
+    if not value:
+        raise click.ClickException("Secret value cannot be empty.")
+    echo_json(get_account_client().set_cloud_project_secret(project_id, name, value))
+
+
+@cloud.command("delete-secret")
+@click.argument("project_id")
+@click.argument("name")
+@yes_option
+@handle_api_error
+def cloud_delete_secret(project_id, name, yes):
+    """Retire a project secret and pause schedules using it. Asks first unless --yes."""
+    confirm(
+        f"Retire secret {name} on project {project_id}? Schedules using it will be paused.",
+        yes,
+    )
+    echo_json(get_account_client().delete_cloud_project_secret(project_id, name))
 
 
 if __name__ == "__main__":
