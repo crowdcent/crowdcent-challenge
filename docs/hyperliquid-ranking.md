@@ -93,6 +93,7 @@ client.download_inference_data("2024-12-15")
 
 !!! tip
     You do *not* need to use the features included in the inference data. You can use and are encouraged to use your own features. It may still be helpful to use our inference data and id mappings to use the same universe of assets.
+    If you want historical Hyperliquid fills, 1-second candles, liquidations, or order book snapshots for custom feature engineering across the Hyperliquid universe, public Parquet archives like [Hydromancer Reservoir](https://hydromancer.xyz/hyperliquid-historical-data) can be joined directly on the Hyperliquid asset `id`.
 
 ## Submitting predictions
 Minimum of 80 ids from the inference data are required for a valid submission. The following columns are also required (no index):
